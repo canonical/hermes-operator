@@ -1,0 +1,44 @@
+name: hermes
+type: charm
+title: Hermes gateway
+summary: Operate a Hermes Agent gateway on Kubernetes.
+description: |
+  Manages a supplied Hermes gateway image with persistent state, Juju secrets,
+  workload validation and readiness checks. The workload image defines its
+  configuration fields and implements the gateway executable contract.
+base: ubuntu@24.04
+platforms:
+  amd64:
+  arm64:
+parts:
+  charm:
+    plugin: charm
+    source: .
+assumes:
+  - k8s-api
+  - juju >= 3.4
+containers:
+  hermes:
+    resource: hermes-image
+    mounts:
+      - storage: state
+        location: /var/lib/hermes
+resources:
+  hermes-image:
+    type: oci-image
+    description: Hermes workload implementing docs/workload-contract.md.
+storage:
+  state:
+    type: filesystem
+    minimum-size: 5G
+peers:
+  hermes-peers:
+    interface: hermes_peers
+config:
+  options:
+    configuration:
+      type: secret
+      description: Granted Juju secret containing the workload image's configuration fields.
+actions:
+  restart:
+    description: Restart the configured gateway.
