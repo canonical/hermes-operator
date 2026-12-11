@@ -15,6 +15,22 @@ juju deploy ./hermes_amd64.charm my-agent \
   --storage state=5G
 ```
 
+For a private registry, supply a local OCI resource file instead of the image URL. Store it outside the checkout with mode 0600:
+
+```yaml
+registrypath: ghcr.io/YOUR_ORGANIZATION/YOUR_GATEWAY_IMAGE@sha256:IMAGE_DIGEST
+username: YOUR_REGISTRY_USER
+password: YOUR_READ_ONLY_REGISTRY_TOKEN
+```
+
+Pass its path as `--resource hermes-image=/private/image.secret.yaml`. For GHCR, use a classic personal access token with `read:packages` and access to the package, authorized for the organization’s SSO where required. Keep pull credentials separate from the gateway configuration secret. See [Juju OCI resources](https://canonical.com/juju/docs/juju-cli/latest/reference/resource-charm/) and [GHCR authentication](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry).
+
+To change the image or rotate its pull credentials, update the local resource file and run:
+
+```sh
+juju attach-resource my-agent hermes-image=/private/image.secret.yaml
+```
+
 Prepare a private YAML file outside the repository containing the configuration fields your workload image documents. Add it as a Juju secret, grant the secret to the application, and use the returned secret URI:
 
 ```sh
