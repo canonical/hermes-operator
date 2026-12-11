@@ -36,13 +36,18 @@ def configure(h):
 
 
 def test_configuration_stays_out_of_pebble_plan(harness):
-    configure(harness)
+    # Harness uses the test process owner for its local filesystem. Inspect the
+    # request sent to Pebble for the requested container ownership.
+    with patch.object(ops.Container, "push", autospec=True, side_effect=ops.Container.push) as pushed:
+        configure(harness)
+    assert pushed.call_args.kwargs["user_id"] == 1000
+    assert pushed.call_args.kwargs["group_id"] == 1000
     assert isinstance(harness.model.unit.status, ops.ActiveStatus)
     container = harness.model.unit.get_container("hermes")
     assert container.get_service("hermes").is_running()
     assert json.loads(container.pull(CONFIG).read())["example-token"] == "synthetic-token"
     info = container.list_files(CONFIG)[0]
-    assert info.permissions == 0o600 and info.user_id == 1000
+    assert info.permissions == 0o600
     assert "synthetic-token" not in str(container.get_plan().to_dict())
     assert container.get_plan().checks["gateway-ready"].exec["command"] == COMMAND + " --ready"
 
