@@ -4,13 +4,21 @@ The `hermes-k8s` Kubernetes Juju charm for operating a supplied [Hermes Agent](h
 
 The workload image implements the [gateway contract](docs/workload-contract.md). Application-specific tools, prompts, model routing and chat authorization belong in that image. The upstream Hermes image needs a contract adapter before it can be used with this charm.
 
+## Charmhub release
+
+The charm is published on `latest/edge` for AMD64 and ARM64. Charmhub requires
+an image resource on each release. The default is a public placeholder that
+fails validation and directs the operator to supply a compatible gateway image.
+Select your workload image at deployment with `--resource hermes-image=...`.
+Private workload images and registry credentials remain deployment inputs.
+
 ## Deployment
 
 Use a Kubernetes Juju model with persistent storage and Juju 3.4 or newer. Pack the charm for the cluster's architecture:
 
 ```sh
 charmcraft pack --platform amd64
-juju deploy ./hermes-k8s_amd64.charm my-agent \
+juju deploy hermes-k8s my-agent --channel latest/edge \
   --resource hermes-image=YOUR_REGISTRY/YOUR_GATEWAY_IMAGE:IMMUTABLE_TAG \
   --storage state=5G
 ```
