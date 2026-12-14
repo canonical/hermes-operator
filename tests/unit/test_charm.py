@@ -30,7 +30,7 @@ def harness():
 
 def configure(h):
     secret = h.add_user_secret({"example-token": "synthetic-token", "endpoint": "https://example.invalid"})
-    h.grant_secret(secret, "hermes")
+    h.grant_secret(secret, h.model.app.name)
     h.update_config({"configuration": secret})
     return secret
 

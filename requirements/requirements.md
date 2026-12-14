@@ -8,7 +8,7 @@
 
 ## Requirements
 
-- **FR-001**: THE SYSTEM SHALL deploy the supplied gateway OCI image on Kubernetes and retain state under `/var/lib/hermes` on persistent storage.
+- **FR-001**: THE SYSTEM SHALL use the charm name `hermes-k8s`, deploy the supplied gateway OCI image on Kubernetes and retain state under `/var/lib/hermes` on persistent storage.
 - **FR-002**: WHEN more than one unit is planned or the unit is not leader THE SYSTEM SHALL stop its gateway and report blocked status.
 - **FR-003**: THE SYSTEM SHALL read configuration from a granted Juju secret and write it as JSON with mode 0600 for UID/GID 1000, without placing its contents in the Pebble plan.
 - **FR-004**: WHEN configuration changes THE SYSTEM SHALL validate it before starting or restarting the gateway. IF validation fails THEN THE SYSTEM SHALL stop the gateway and report a safe diagnostic.
