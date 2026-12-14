@@ -28,17 +28,42 @@ class HermesOperator(ops.CharmBase):
             self.framework.observe(event, self._reconcile)
         self.framework.observe(self.on.restart_action, self._restart)
 
-    def _settings(self, refresh=False):
-        secret_id = self.config.get("configuration")
+    def _secret(self, option, refresh=False):
+        secret_id = self.config.get(option)
         if not secret_id:
-            raise ValueError("configuration secret is required")
+            return {}
         try:
-            settings = self.model.get_secret(id=str(secret_id)).get_content(refresh=refresh)
+            content = self.model.get_secret(id=str(secret_id)).get_content(refresh=refresh)
         except (ops.SecretNotFoundError, ops.ModelError):
-            raise ValueError("configuration secret cannot be read") from None
-        if not settings or any(not isinstance(value, str) for value in settings.values()):
-            raise ValueError("configuration secret must contain workload settings")
-        return settings
+            raise ValueError(f"{option} secret cannot be read") from None
+        if not content or any(not isinstance(value, str) for value in content.values()):
+            raise ValueError(f"{option} secret must contain string values")
+        return content
+
+    def _settings(self, refresh=False):
+        workload = self._secret("configuration", refresh)
+        options = {
+            name: self.config[name]
+            for name in (
+                "ai-provider", "ai-model", "ai-base-url", "ai-fallback-models",
+                "mattermost-url", "allowed-users", "max-turns", "log-level",
+                "compression-enabled", "personality", "soul-md", "terminal-backend",
+            )
+        }
+        if options["max-turns"] < 1:
+            raise ValueError("max-turns must be positive")
+        if options["log-level"] not in {"debug", "info", "warn", "warning", "error"}:
+            raise ValueError("log-level must be debug, info, warn, warning or error")
+        if options["terminal-backend"] not in {"local", "docker", "ssh"}:
+            raise ValueError("terminal-backend must be local, docker or ssh")
+        for name in ("ai-api-key", "mattermost-token"):
+            content = self._secret(name, refresh)
+            if content:
+                value = content.get("value")
+                if not value or any(char.isspace() for char in value):
+                    raise ValueError(f"{name} secret requires a nonempty value without whitespace")
+                options[name] = value
+        return {"version": 2, "configuration": workload, "options": options}
 
     def _stop(self, container):
         if container.can_connect() and CONTAINER in container.get_plan().services:

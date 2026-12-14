@@ -45,7 +45,7 @@ def test_configuration_stays_out_of_pebble_plan(harness):
     assert isinstance(harness.model.unit.status, ops.ActiveStatus)
     container = harness.model.unit.get_container("hermes")
     assert container.get_service("hermes").is_running()
-    assert json.loads(container.pull(CONFIG).read())["example-token"] == "synthetic-token"
+    assert json.loads(container.pull(CONFIG).read())["configuration"]["example-token"] == "synthetic-token"
     info = container.list_files(CONFIG)[0]
     assert info.permissions == 0o600
     assert "synthetic-token" not in str(container.get_plan().to_dict())
@@ -60,12 +60,8 @@ def test_rotation_restarts_and_changes_workload_configuration(harness):
     assert "rotated" in harness.model.unit.get_container("hermes").pull(CONFIG).read()
 
 
-def test_missing_or_unreadable_secret_stops_gateway(harness):
-    harness.charm.on.config_changed.emit()
-    assert isinstance(harness.model.unit.status, ops.BlockedStatus)
+def test_unreadable_secret_stops_gateway(harness):
     configure(harness)
-    harness.update_config({"configuration": ""})
-    assert not harness.model.unit.get_container("hermes").get_service("hermes").is_running()
     harness.update_config({"configuration": "secret:unavailable"})
     assert isinstance(harness.model.unit.status, ops.BlockedStatus)
 
@@ -118,3 +114,68 @@ def test_restart_action(harness):
     configure(harness)
     result = harness.run_action("restart")
     assert result.results == {"result": "gateway restarted"}
+
+
+def test_direct_settings_without_image_secret(harness):
+    secret = harness.add_user_secret({"value": "provider-secret"})
+    harness.grant_secret(secret, harness.model.app.name)
+    harness.update_config({
+        "ai-provider": "openai", "ai-model": "example-model",
+        "ai-base-url": "https://api.example/v1", "ai-api-key": secret,
+        "max-turns": 120, "compression-enabled": False, "log-level": "debug",
+    })
+    container = harness.model.unit.get_container("hermes")
+    payload = json.loads(container.pull(CONFIG).read())
+    assert payload["version"] == 2
+    assert payload["configuration"] == {}
+    assert payload["options"]["ai-api-key"] == "provider-secret"
+    assert payload["options"]["max-turns"] == 120
+    assert payload["options"]["compression-enabled"] is False
+    assert "provider-secret" not in str(container.get_plan().to_dict())
+    assert "provider-secret" not in str(harness.model.unit.status)
+    with patch.object(ops.Container, "restart", autospec=True) as restart:
+        harness.set_secret_content(secret, {"value": "rotated-provider-secret"})
+    restart.assert_called_once()
+    assert json.loads(container.pull(CONFIG).read())["options"]["ai-api-key"] == "rotated-provider-secret"
+
+
+def test_mattermost_secret_is_separate_and_removable(harness):
+    configure(harness)
+    secret = harness.add_user_secret({"value": "bot-secret"})
+    harness.grant_secret(secret, harness.model.app.name)
+    harness.update_config({"mattermost-token": secret, "mattermost-url": "https://chat.example"})
+    container = harness.model.unit.get_container("hermes")
+    payload = json.loads(container.pull(CONFIG).read())
+    assert payload["options"]["mattermost-token"] == "bot-secret"
+    assert payload["configuration"]["example-token"] == "synthetic-token"
+    harness.update_config({"mattermost-token": ""})
+    assert "mattermost-token" not in json.loads(container.pull(CONFIG).read())["options"]
+
+
+@pytest.mark.parametrize("option", ["ai-api-key", "mattermost-token"])
+def test_revoked_credentials_stop_gateway(harness, option):
+    configure(harness)
+    harness.update_config({option: "secret:unavailable"})
+    assert isinstance(harness.model.unit.status, ops.BlockedStatus)
+    assert not harness.model.unit.get_container("hermes").get_service("hermes").is_running()
+
+
+@pytest.mark.parametrize("content", [{"wrong": "secret"}, {"value": ""}, {"value": "private\nsecret"}])
+def test_invalid_credential_is_not_reported(harness, content):
+    secret = harness.add_user_secret(content)
+    harness.grant_secret(secret, harness.model.app.name)
+    harness.update_config({"ai-api-key": secret})
+    assert isinstance(harness.model.unit.status, ops.BlockedStatus)
+    assert "private" not in harness.model.unit.status.message
+
+
+@pytest.mark.parametrize("settings", [
+    {"max-turns": 0}, {"max-turns": -1}, {"log-level": "private-value"},
+    {"terminal-backend": "private-value"},
+])
+def test_invalid_options_stop_existing_gateway(harness, settings):
+    configure(harness)
+    harness.update_config(settings)
+    assert isinstance(harness.model.unit.status, ops.BlockedStatus)
+    assert "private-value" not in harness.model.unit.status.message
+    assert not harness.model.unit.get_container("hermes").get_service("hermes").is_running()
