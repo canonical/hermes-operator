@@ -1,6 +1,6 @@
 # Workload contract
 
-Contract version: **1**.
+Contract version: **2**.
 
 The charm accepts a gateway image through the `hermes-image` OCI resource. It runs one `hermes` container. The image provides:
 
@@ -9,7 +9,51 @@ The charm accepts a gateway image through the `hermes-image` OCI resource. It ru
 - A non-root user and group with numeric ID 1000.
 - A writable `/run/hermes-operator` directory and a `/var/lib/hermes` mount point.
 
-The charm writes the granted configuration secret as a JSON object at `/run/hermes-operator/config.json`, owned by UID/GID 1000 with mode 0600. It preserves secret field names and string values. The workload defines and validates those fields. They are never inserted into Pebble command arguments or environment entries by the charm.
+The charm writes `/run/hermes-operator/config.json`, owned by UID/GID 1000
+with mode 0600. Its JSON envelope has three fields:
+
+```json
+{
+  "version": 2,
+  "configuration": {"image-specific-setting": "example"},
+  "options": {
+    "ai-provider": "openai",
+    "ai-model": "example-model",
+    "ai-base-url": "https://api.example/v1",
+    "max-turns": 90,
+    "log-level": "info",
+    "compression-enabled": true
+  }
+}
+```
+
+`configuration` holds the optional image-specific secret's unchanged string
+fields. `options` contains every ordinary setting declared in `charmcraft.yaml`,
+including empty strings and defaults, plus resolved `ai-api-key` and
+`mattermost-token` values when their secret references are set. Secret references
+themselves are not delivered. The example omits options for brevity. Native
+booleans and integers retain their JSON types.
+
+The workload must reject unknown envelope versions. It must validate and apply
+each standard option, or reject unsupported nonempty values before startup.
+Empty provider and model fields select the image's documented defaults. Empty
+Mattermost fields retain image-specific settings where present. Nonempty
+Mattermost options take precedence over the same image-specific fields.
+The ordinary options' defaults take precedence for runtime limits, logging,
+compression and terminal backend. Unset credential options are omitted, so
+removing a secret reference restores the image-specific credential or default.
+The workload must define how provider credentials and fallbacks are selected,
+and must never forward a key to another provider implicitly.
+
+The workload owns model routing and authentication policy. The operator does
+not install channel adapters, select provider endpoints or bypass application
+access controls. An image must document unsupported options. Credentials and
+configuration never enter Pebble command arguments or environment entries.
+
+Version 2 replaces the flat version 1 document. Upgrade the charm and workload
+image together. A version 1 image must fail its configuration check rather
+than ignore the envelope. A version 2 image may also accept the old flat
+format to allow updating the image before refreshing the charm.
 
 The gateway executable supports:
 

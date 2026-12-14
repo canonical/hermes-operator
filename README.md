@@ -39,33 +39,42 @@ juju grant-secret secret:SECRET_ID my-agent
 juju config my-agent configuration=secret:SECRET_ID
 ```
 
-Run one unit per gateway. Each application needs its own persistent storage and chat identity. The charm blocks when the secret is missing, validation fails or more than one unit is planned. It waits until the gateway reports ready.
+Run one unit per gateway. Each application needs its own persistent storage and chat identity. The charm blocks when a referenced secret is unavailable, validation fails or more than one unit is planned. It waits until the gateway reports ready.
 
 ## Configuration
 
-The charm exposes one configuration option, `configuration`, whose value is a
-Juju secret URI. It passes the secret fields unchanged to the workload image.
-The image documents the accepted fields, defaults and validation rules.
+Configure the provider and model through ordinary Juju options:
 
-| Setting | Operator interface |
-| --- | --- |
-| Workload settings and credentials | `configuration` Juju secret |
-| Gateway version and installed tools | `hermes-image` OCI resource |
-| Registry authentication | Private OCI resource file |
-| Persistent state capacity | `state` storage constraint at deployment |
-| Process restart | `restart` action |
+```sh
+juju config my-agent ai-provider=openai ai-model=YOUR_MODEL \
+  ai-base-url=https://api.openai.com/v1 \
+  max-turns=90 log-level=info compression-enabled=true
+```
 
-Provider, model, messaging channel, access policy, logging and agent behavior
-settings are defined by the supplied image. The charm does not provide direct
-`ai-*`, `mattermost-*`, `max-turns` or `log-level` options. An image may support
-such fields in its configuration secret, but the charm does not add support
-for them. Consult the image's configuration reference before moving settings
-from another deployment.
+`ai-api-key` and `mattermost-token` take **Juju secret URIs**, not raw tokens.
+Prepare a private file with a `value` field, then grant the resulting secret:
+
+```sh
+juju add-secret provider-key --file /private/provider-key.yaml
+juju grant-secret secret:PROVIDER_SECRET_ID my-agent
+juju config my-agent ai-api-key=secret:PROVIDER_SECRET_ID
+```
+
+Use the same sequence with a separate bot secret for `mattermost-token`.
+`juju update-secret` rotates either credential and restarts the gateway after
+validation. Image-specific settings remain in the optional `configuration`
+secret. See the [configuration reference](docs/configuration.md) for all
+options, defaults, precedence and differences from the machine charm.
+
+The image must implement [workload contract version 2](docs/workload-contract.md).
+The operator delivers settings and the image validates and applies them.
+Supported providers and terminal backends depend on that image. Set the image
+resource when upgrading from a version 1 operator, or upgrade the image first
+if it supports both versions.
 
 Image upgrades use `juju attach-resource`. The charm does not install packages
-or update Hermes inside a running container. The container, Pebble service and
-OCI resource retain the names `hermes`, `hermes` and `hermes-image` respectively.
-See the [workload contract](docs/workload-contract.md) for runtime paths.
+or update Hermes inside a running container. The container and Pebble service
+are named `hermes`. The OCI resource is `hermes-image`.
 
 ## Operations
 
