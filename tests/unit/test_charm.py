@@ -257,3 +257,25 @@ def test_initializing_loki_unit_preserves_healthy_log_target(harness, monkeypatc
     harness.update_relation_data(rid, 'loki/1', {'endpoint': json.dumps({'url': second})})
     targets = harness.get_container_pebble_plan('hermes').to_dict()['log-targets']
     assert {t['location'] for t in targets.values() if t['services'] == ['all']} == {endpoint, second}
+
+
+def test_juju_proxy_settings_reach_service_and_all_access_probes(harness, monkeypatch):
+    expected = {}
+    for key, value in {'HTTP_PROXY': 'http://proxy:3128', 'HTTPS_PROXY': 'http://secure-proxy:3128',
+                       'NO_PROXY': 'localhost,.svc.cluster.local'}.items():
+        monkeypatch.setenv('JUJU_CHARM_' + key, value)
+        expected[key] = expected[key.lower()] = value
+    probes = []
+    harness.handle_exec('hermes', [COMMAND], handler=lambda args: probes.append(args.environment))
+    configure(harness)
+    plan = harness.get_container_pebble_plan('hermes')
+    assert expected.items() <= plan.services['hermes'].environment.items()
+    assert plan.checks['gateway-ready'].exec['environment'] == expected
+    assert len(probes) == 2
+    assert all(expected.items() <= probe.items() for probe in probes)
+    for key in ('HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY'):
+        monkeypatch.delenv('JUJU_CHARM_' + key)
+    harness.charm.on.update_status.emit()
+    plan = harness.get_container_pebble_plan('hermes')
+    assert not any(key in plan.services['hermes'].environment for key in expected)
+    assert plan.checks['gateway-ready'].exec.get('environment', {}) == {}

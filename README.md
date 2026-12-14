@@ -83,6 +83,10 @@ Image upgrades use `juju attach-resource`. The charm does not install packages
 or update Hermes inside a running container. The container and Pebble service
 are named `hermes`. The OCI resource is `hermes-image`.
 
+The gateway and its access probes inherit Juju model proxy settings. Configure
+`juju-http-proxy`, `juju-https-proxy` and `juju-no-proxy` as needed for service
+access. Kubernetes image pulls use the nodes' registry access configuration.
+
 ## Observability
 
 Connect to COS applications in the model, or their consumed offers:

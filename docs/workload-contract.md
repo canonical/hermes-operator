@@ -93,3 +93,9 @@ Pebble forwards the service's stdout and stderr through the logging relation.
 The image must keep credentials and conversation content out of these streams.
 Older contract 2 images can still run, but must implement this extension before
 the metrics dashboard, health alerts and operational tracing will work.
+
+The operator maps Juju's `JUJU_CHARM_HTTP_PROXY`, `JUJU_CHARM_HTTPS_PROXY`
+and `JUJU_CHARM_NO_PROXY` into uppercase and lowercase standard proxy variables
+for the foreground service and all access probes. Removing these model settings
+removes the corresponding workload values. Container image pulls use the
+Kubernetes node's registry access configuration separately.

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 
 import ops
 from charms.prometheus_k8s.v0.prometheus_scrape import MetricsEndpointProvider
@@ -48,6 +49,15 @@ class HermesOperator(ops.CharmBase):
     def _disable_tracing(self, event):
         self._tracing_removed = True
         self._reconcile(event)
+
+    def _proxy_environment(self):
+        environment = {}
+        for name in ("HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY"):
+            value = os.environ.get("JUJU_CHARM_" + name)
+            if value:
+                environment[name] = value
+                environment[name.lower()] = value
+        return environment
 
     def _telemetry_environment(self):
         environment = {
@@ -138,7 +148,8 @@ class HermesOperator(ops.CharmBase):
         )
         try:
             container.exec(
-                [*COMMAND.split(), "--check"], timeout=30, user_id=1000, group_id=1000
+                [*COMMAND.split(), "--check"], timeout=30, user_id=1000, group_id=1000,
+                environment=self._proxy_environment(),
             ).wait_output()
         except ops.pebble.ExecError:
             self._stop(container)
@@ -163,6 +174,7 @@ class HermesOperator(ops.CharmBase):
                         "environment": {
                             "HERMES_HOME": "/var/lib/hermes/hermes",
                             "HOME": "/var/lib/hermes",
+                            **self._proxy_environment(),
                             **self._telemetry_environment(),
                         },
                         "working-dir": "/var/lib/hermes",
@@ -177,6 +189,7 @@ class HermesOperator(ops.CharmBase):
                         "threshold": 1,
                         "exec": {
                             "command": COMMAND + " --ready",
+                            "environment": self._proxy_environment(),
                             "user-id": 1000,
                             "group-id": 1000,
                         },
@@ -193,7 +206,8 @@ class HermesOperator(ops.CharmBase):
             return
         try:
             container.exec(
-                [*COMMAND.split(), "--ready"], timeout=30, user_id=1000, group_id=1000
+                [*COMMAND.split(), "--ready"], timeout=30, user_id=1000, group_id=1000,
+                environment=self._proxy_environment(),
             ).wait_output()
         except ops.pebble.ExecError:
             self.unit.status = ops.WaitingStatus("waiting for gateway connections and heartbeat")

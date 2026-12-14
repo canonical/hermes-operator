@@ -29,6 +29,8 @@
 - **FR-013**: THE SYSTEM SHALL provide Prometheus scrape and Grafana dashboard relations and consume Loki logging and OTLP HTTP tracing relations. Relation changes SHALL update the workload without losing persistent state.
 - **FR-014**: THE SYSTEM SHALL document metrics and operational trace emission required from a compatible image, ship health alerts and a dashboard, and keep model trace routing under the workload application’s control.
 
+- **FR-015**: THE SYSTEM SHALL map Juju model proxy settings into the gateway service and access probes, including removal when the settings are cleared.
+
 ## Success criteria
 
 - **SC-001**: Unit tests prove secret creation, rotation, invalid configuration, multiple units, missing leadership, failed readiness and restart behavior.
@@ -39,3 +41,5 @@
 - **SC-005**: Publication tests verify current commit checks, refusal of pull request publication, matching architecture resources and retention of existing releases when an upload fails.
 
 - **SC-006**: Relation tests verify scrape targets, dashboard and alert delivery, Pebble log forwarding, tracing endpoint changes and removal, and absence of credentials from telemetry settings.
+
+- **SC-007**: Tests verify the foreground service, configuration check, readiness check and scheduled probe receive and remove the same proxy settings.
