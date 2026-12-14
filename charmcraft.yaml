@@ -1,4 +1,4 @@
-name: hermes
+name: hermes-k8s
 type: charm
 title: Hermes gateway
 summary: Operate a Hermes Agent gateway on Kubernetes.
