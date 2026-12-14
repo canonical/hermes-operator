@@ -2,27 +2,30 @@ name: hermes-k8s
 type: charm
 title: Hermes gateway
 summary: Operate a Hermes Agent gateway on Kubernetes.
-description: |
-  Manages a supplied Hermes gateway image with persistent state, Juju secrets,
+description: 'Manages a supplied Hermes gateway image with persistent state, Juju secrets,
+
   workload validation and readiness checks. The workload image defines its
+
   configuration fields and implements the gateway executable contract.
+
+  '
 base: ubuntu@24.04
 platforms:
-  amd64:
-  arm64:
+  amd64: null
+  arm64: null
 parts:
   charm:
     plugin: charm
     source: .
 assumes:
-  - k8s-api
-  - juju >= 3.4
+- k8s-api
+- juju >= 3.4
 containers:
   hermes:
     resource: hermes-image
     mounts:
-      - storage: state
-        location: /var/lib/hermes
+    - storage: state
+      location: /var/lib/hermes
 resources:
   hermes-image:
     type: oci-image
@@ -38,7 +41,67 @@ config:
   options:
     configuration:
       type: secret
-      description: Granted Juju secret containing the workload image's configuration fields.
+      description: Optional granted Juju secret containing image-specific configuration. Credentials must
+        remain in secrets.
+    ai-provider:
+      type: string
+      description: AI provider name. Empty uses the workload default. Supported providers depend on the
+        workload image.
+      default: ''
+    ai-model:
+      type: string
+      description: Primary model identifier. Empty uses the workload default.
+      default: ''
+    ai-base-url:
+      type: string
+      description: API base URL for the selected provider. Empty uses the workload default.
+      default: ''
+    ai-api-key:
+      type: secret
+      description: Granted Juju secret containing the provider API key in its value field.
+    ai-fallback-models:
+      type: string
+      description: Comma-separated provider/model identifiers, tried in order. The image must support
+        and authorize every fallback.
+      default: ''
+    mattermost-url:
+      type: string
+      description: Mattermost server URL. Overrides the same field in configuration when nonempty.
+      default: ''
+    mattermost-token:
+      type: secret
+      description: Granted Juju secret containing the Mattermost bot token in its value field. Overrides
+        the token in configuration.
+    allowed-users:
+      type: string
+      description: Comma-separated Mattermost user IDs allowed to converse with the gateway. Overrides
+        configuration when nonempty.
+      default: ''
+    max-turns:
+      type: int
+      description: Maximum model and tool iterations while answering one request. Must be positive.
+      default: 90
+    log-level:
+      type: string
+      description: 'Diagnostic log level: debug, info, warn, warning or error.'
+      default: info
+    compression-enabled:
+      type: boolean
+      description: Summarize older conversation context when needed to fit the model context window.
+      default: true
+    personality:
+      type: string
+      description: Personality preset supported by the workload image. Empty uses its default.
+      default: ''
+    soul-md:
+      type: string
+      description: Custom SOUL.md prompt content. Empty uses the prompt supplied by the workload image.
+      default: ''
+    terminal-backend:
+      type: string
+      description: 'Tool execution backend: local, docker or ssh. The workload image must support the
+        selected backend.'
+      default: local
 actions:
   restart:
     description: Restart the configured gateway.
