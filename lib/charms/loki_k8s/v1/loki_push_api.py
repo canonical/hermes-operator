@@ -2728,7 +2728,7 @@ class LogForwarder(ConsumerBase):
 
     def _update_logging(self, event: RelationEvent):
         """Update the log forwarding to match the active Loki endpoints."""
-        loki_endpoints = self._retrieve_endpoints_from_relation()
+        loki_endpoints = self._retrieve_endpoints_from_relation(event)
         if not loki_endpoints:
             logger.warning("No Loki endpoints available")
 
@@ -2742,12 +2742,18 @@ class LogForwarder(ConsumerBase):
         if not isinstance(event, RelationBrokenEvent):
             self._handle_alert_rules(event.relation)
 
-    def _retrieve_endpoints_from_relation(self) -> dict:
+    def _retrieve_endpoints_from_relation(self, event: Optional[RelationEvent] = None) -> dict:
         loki_endpoints = {}
 
         # Get the endpoints from relation data
         for relation in self._charm.model.relations[self._relation_name]:
-            loki_endpoints.update(self._fetch_endpoints(relation))
+            excluded_unit = None
+            if event is not None and relation.id == event.relation.id:
+                if isinstance(event, RelationBrokenEvent):
+                    continue
+                if isinstance(event, RelationDepartedEvent) and event.departing_unit:
+                    excluded_unit = event.departing_unit.name
+            loki_endpoints.update(self._fetch_endpoints(relation, excluded_unit))
 
         return loki_endpoints
 
@@ -2782,7 +2788,7 @@ class LogForwarder(ConsumerBase):
         except (KeyError, json.JSONDecodeError):
             return False
 
-    def _extract_urls(self, relation: Relation) -> Dict[str, str]:
+    def _extract_urls(self, relation: Relation, excluded_unit: Optional[str] = None) -> Dict[str, str]:
         """Default getter function to extract Loki endpoints from a relation.
 
         Returns:
@@ -2796,6 +2802,9 @@ class LogForwarder(ConsumerBase):
         seen_urls = set()
 
         for unit in sorted(relation.units, key=lambda unit: unit.name):
+            # A departing unit can remain in relation.units during this hook.
+            if unit.name == excluded_unit:
+                continue
             # Units can join before publishing an endpoint. Keep forwarding to
             # healthy peers while another unit initializes or repairs its data.
             endpoint = relation.data[unit].get("endpoint")
@@ -2812,18 +2821,11 @@ class LogForwarder(ConsumerBase):
 
         return endpoints
 
-    def _fetch_endpoints(self, relation: Relation) -> Dict[str, str]:
+    def _fetch_endpoints(self, relation: Relation, excluded_unit: Optional[str] = None) -> Dict[str, str]:
         """Fetch Loki Push API endpoints from relation data using the endpoints getter."""
-        endpoints: Dict = {}
-
-        if not self.is_ready(relation):
+        endpoints = self._extract_urls(relation, excluded_unit)
+        if not endpoints:
             logger.warning(f"The relation '{relation.name}' is not ready yet.")
-            return endpoints
-
-        # if the code gets here, the function won't raise anymore because it's
-        # also called in is_ready()
-        endpoints = self._extract_urls(relation)
-
         return endpoints
 
 

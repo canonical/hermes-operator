@@ -361,3 +361,23 @@ def test_loki_endpoint_replacement_creates_new_pebble_client(harness, monkeypatc
     harness.remove_relation_unit(rid, 'loki/0')
     targets = harness.get_container_pebble_plan('hermes').to_dict()['log-targets']
     assert {name for name, target in targets.items() if target['services'] == ['all']} == {new_name}
+
+
+@pytest.mark.parametrize("shared_url", [False, True])
+def test_departing_loki_unit_is_excluded_before_relation_membership_changes(harness, monkeypatch, shared_url):
+    monkeypatch.setenv('JUJU_VERSION', '3.6.1')
+    configure(harness)
+    rid = harness.add_relation('logging', 'loki')
+    first = 'http://loki-0:3100/loki/api/v1/push'
+    second = first if shared_url else 'http://loki-1:3100/loki/api/v1/push'
+    for name, url in [('loki/0', first), ('loki/1', second)]:
+        harness.add_relation_unit(rid, name)
+        harness.update_relation_data(rid, name, {'endpoint': json.dumps({'url': url})})
+    relation = harness.model.get_relation('logging', rid)
+    departing = harness.model.get_unit('loki/0')
+    assert departing in relation.units
+    harness.charm.on.logging_relation_departed.emit(
+        relation, relation.app, departing, departing_unit_name=departing.name,
+    )
+    targets = harness.get_container_pebble_plan('hermes').to_dict()['log-targets']
+    assert [t['location'] for t in targets.values() if t['services'] == ['all']] == [second]
