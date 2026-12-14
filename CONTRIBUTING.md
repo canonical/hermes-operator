@@ -38,11 +38,11 @@ both entries with `charmcraft status hermes-k8s`.
 
 The workflow publishes both architectures to `latest/edge` after unit tests,
 packaging and native placeholder checks pass. Pushes to `main` publish
-automatically. To validate publication before merging, a maintainer adds
-`publish-edge` to a same-repository pull request. This updates the shared edge
-channel. Remove the label when validation is complete. Fork pull requests only
-run checks. Publication skips superseded commits and rechecks the pull request's
-head and label before releasing. An upload failure preserves existing releases.
+automatically. Pull requests run validation only and receive no publishing
+credential. For initial publication validation before merging, download the
+successful run's charm and placeholder artifacts, inspect them against the
+reviewed commit, and use the manual upload and release commands above.
+Publication skips superseded main commits. An upload failure preserves existing releases.
 Charmhub releases each architecture separately, so a failed release command can
 leave the architectures on different commits. Check the workflow's reported
 revisions and `charmcraft status hermes-k8s` before retrying.

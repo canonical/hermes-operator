@@ -98,8 +98,7 @@ The CI workflow runs unit tests, packs AMD64 and ARM64 charms and tests the
 matching placeholder images on native runners. Download its
 `hermes-k8s-charm-amd64` or `hermes-k8s-charm-arm64` artifact from the
 [Actions page](https://github.com/canonical/hermes-operator/actions). Successful
-builds on `main` publish to `latest/edge`. Maintainers can also validate
-publication from a same-repository pull request with the `publish-edge` label.
+builds on `main` publish to `latest/edge`. Pull requests validate both architectures.
 See [publishing](CONTRIBUTING.md#publishing) for the credential and release rules.
 Live cluster deployment requires the workload image, credentials and persistent
 storage for the intended environment.

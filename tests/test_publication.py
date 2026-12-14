@@ -1,6 +1,5 @@
 """Publication pairs architectures and refuses stale or unapproved runs."""
 
-import copy
 import importlib.util
 import json
 from pathlib import Path
@@ -12,17 +11,18 @@ publication = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(publication)
 
 
-def test_only_current_main_or_approved_local_pr_can_publish():
-    assert publication.permitted("push", {"ref": "refs/heads/main"}, {"sha": "abc"}, "abc", "owner/repo")
-    assert not publication.permitted("push", {"ref": "refs/heads/main"}, {"sha": "new"}, "abc", "owner/repo")
-    pr = {"state": "open", "head": {"sha": "abc", "repo": {"full_name": "owner/repo"}},
-          "labels": [{"name": "publish-edge"}]}
-    event = {"pull_request": copy.deepcopy(pr)}
-    assert publication.permitted("pull_request", event, pr, "merge", "owner/repo")
-    for change in ({"labels": []}, {"state": "closed"},
-                   {"head": {"sha": "new", "repo": {"full_name": "owner/repo"}}},
-                   {"head": {"sha": "abc", "repo": {"full_name": "fork/repo"}}}):
-        assert not publication.permitted("pull_request", event, pr | change, "merge", "owner/repo")
+def test_only_current_main_can_publish(monkeypatch):
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "push")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
+    monkeypatch.setenv("GITHUB_SHA", "abc")
+    monkeypatch.setattr(publication, "run", lambda *args: '{"sha":"abc"}')
+    assert publication.current_run()
+    monkeypatch.setenv("GITHUB_SHA", "old")
+    assert not publication.current_run()
+    monkeypatch.setenv("GITHUB_SHA", "abc")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    assert not publication.current_run()
 
 
 @pytest.mark.parametrize("failure", [None, "architecture", "upload", "superseded"])
@@ -40,14 +40,17 @@ def test_release_uses_matching_resources_after_all_uploads(tmp_path, monkeypatch
             return json.dumps([{"Architecture": "wrong" if failure == "architecture" else arch,
                                 "Os": "linux", "Id": "sha256:" + arch}])
         if args[:2] in (("charmcraft", "upload"), ("charmcraft", "upload-resource")):
-            if failure == "upload" and args[-2] == "arm64":
+            if failure == "upload" and "--image" in args and args[args.index("--image") + 1] == "arm64":
                 raise RuntimeError("Upload failed")
             return json.dumps({"revision": next(revisions)})
         return ""
     monkeypatch.setattr(publication, "run", run)
     approvals = iter((True, failure != "superseded"))
     if failure:
-        with pytest.raises((ValueError, RuntimeError)):
+        with pytest.raises((ValueError, RuntimeError), match={
+            "architecture": "Wrong placeholder architecture", "upload": "Upload failed",
+            "superseded": "Commit changed during uploads",
+        }[failure]):
             publication.publish(tmp_path, lambda: next(approvals))
         assert not any(call[:2] == ("charmcraft", "release") for call in calls)
     else:

@@ -11,29 +11,12 @@ def run(*args):
     return subprocess.check_output(args, text=True).strip()
 
 
-def permitted(event_name, event, current, sha, repository):
-    if event_name == "push":
-        return event.get("ref") == "refs/heads/main" and current.get("sha") == sha
-    if event_name != "pull_request":
-        return False
-    original = event["pull_request"]
-    return (
-        current.get("state") == "open"
-        and original["head"]["sha"] == current["head"]["sha"]
-        and current["head"]["repo"]["full_name"] == repository
-        and all(any(label["name"] == "publish-edge" for label in pr["labels"])
-                for pr in (original, current))
-    )
-
-
 def current_run():
-    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
-    name = os.environ["GITHUB_EVENT_NAME"]
+    if os.environ.get("GITHUB_EVENT_NAME") != "push" or os.environ.get("GITHUB_REF") != "refs/heads/main":
+        return False
     repository = os.environ["GITHUB_REPOSITORY"]
-    endpoint = (f"pulls/{event['pull_request']['number']}" if name == "pull_request"
-                else "commits/main")
-    current = json.loads(run("gh", "api", f"repos/{repository}/{endpoint}"))
-    return permitted(name, event, current, os.environ["GITHUB_SHA"], repository)
+    current = json.loads(run("gh", "api", f"repos/{repository}/commits/main"))
+    return current["sha"] == os.environ["GITHUB_SHA"]
 
 
 def revision(*args):
@@ -45,7 +28,7 @@ def revision(*args):
 
 def publish(artifacts, is_current=current_run):
     if not is_current():
-        print("Skipping a superseded commit or a PR without publication approval.")
+        print("Skipping a superseded commit or a run outside main.")
         return []
     images = {}
     charms = {}
@@ -67,7 +50,7 @@ def publish(artifacts, is_current=current_run):
         releases.append((arch, charm, resource))
     # Upload failure leaves the existing channel unchanged.
     if not is_current():
-        raise RuntimeError("Commit or PR approval changed during uploads")
+        raise RuntimeError("Commit changed during uploads")
     for arch, charm, resource in releases:
         run("charmcraft", "release", "hermes-k8s", "--revision", str(charm),
             "--channel", "latest/edge", "--resource", f"hermes-image:{resource}")

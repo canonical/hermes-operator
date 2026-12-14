@@ -3,7 +3,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
 permissions:
   contents: read
 jobs:
@@ -56,10 +55,7 @@ jobs:
           path: placeholder.tar
   publish:
     needs: [test, pack, placeholder]
-    if: >-
-      github.event_name == 'push' ||
-      (github.event.pull_request.head.repo.full_name == github.repository &&
-       contains(github.event.pull_request.labels.*.name, 'publish-edge'))
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     concurrency:
@@ -67,7 +63,6 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
-      pull-requests: read
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
