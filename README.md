@@ -94,6 +94,13 @@ juju run my-agent/0 restart
 
 Use `juju update-secret` to rotate configuration. The charm reads the new revision, validates it and restarts the gateway. Invalid configuration stops the service. State remains on the volume. Refreshing the charm or resource preserves that volume.
 
-The CI workflow runs unit tests and packs an AMD64 charm. Download its `hermes-k8s-charm` artifact from the [Actions page](https://github.com/canonical/hermes-operator/actions). Live cluster deployment requires the workload image, credentials and persistent storage for the intended environment.
+The CI workflow runs unit tests, packs AMD64 and ARM64 charms and tests the
+matching placeholder images on native runners. Download its
+`hermes-k8s-charm-amd64` or `hermes-k8s-charm-arm64` artifact from the
+[Actions page](https://github.com/canonical/hermes-operator/actions). Successful
+builds on `main` publish to `latest/edge`. Pull requests validate both architectures.
+See [publishing](CONTRIBUTING.md#publishing) for the credential and release rules.
+Live cluster deployment requires the workload image, credentials and persistent
+storage for the intended environment.
 
 See [development](CONTRIBUTING.md) and [requirements](requirements/requirements.md). This project is licensed under Apache 2.0.

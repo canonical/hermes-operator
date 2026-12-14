@@ -22,6 +22,7 @@
 - **FR-009**: THE SYSTEM SHALL accept API keys and Mattermost tokens through granted Juju secret references and SHALL reread them on rotation. IF a referenced secret is unavailable or malformed THEN THE SYSTEM SHALL stop the gateway without reporting its contents.
 - **FR-010**: THE SYSTEM SHALL deliver standard options separately from image-specific configuration in a versioned JSON envelope. The workload SHALL validate the options it supports and refuse unsupported values before startup.
 - **FR-011**: THE SYSTEM SHALL document configuration precedence, defaults, unsupported machine installation settings and image upgrade requirements.
+- **FR-012**: WHEN main passes unit tests, native image checks and charm packaging for AMD64 and ARM64 THE SYSTEM SHALL publish both charms with matching placeholder resources to latest/edge. THE SYSTEM SHALL refuse automatic publication from pull requests and superseded main commits.
 
 ## Success criteria
 
@@ -30,3 +31,4 @@
 - **SC-003**: Tests verify the configuration file's owner and permissions and prove secret values do not occur in the Pebble plan.
 
 - **SC-004**: Unit tests verify direct options, independent credential rotation, invalid option refusal and absence of resolved credentials from Pebble plans and status.
+- **SC-005**: Publication tests verify current commit checks, refusal of pull request publication, matching architecture resources and retention of existing releases when an upload fails.
