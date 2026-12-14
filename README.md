@@ -14,10 +14,9 @@ Private workload images and registry credentials remain deployment inputs.
 
 ## Deployment
 
-Use a Kubernetes Juju model with persistent storage and Juju 3.4 or newer. Pack the charm for the cluster's architecture:
+Use a Kubernetes Juju model with persistent storage and Juju 3.4 or newer:
 
 ```sh
-charmcraft pack --platform amd64
 juju deploy hermes-k8s my-agent --channel latest/edge \
   --resource hermes-image=YOUR_REGISTRY/YOUR_GATEWAY_IMAGE:IMMUTABLE_TAG \
   --storage state=5G
