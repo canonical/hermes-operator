@@ -36,7 +36,34 @@ charmcraft release hermes-k8s --revision CHARM_REVISION \
 Release each architecture separately with its corresponding resource. Check
 both entries with `charmcraft status hermes-k8s`.
 
-Tests and packaging require no repository secrets. Automated publication would
-require a `CHARMCRAFT_AUTH` repository secret containing exported Charmhub
-credentials restricted to `hermes-k8s` and the intended release channel. The
-existing workflow does not publish releases.
+The workflow publishes both architectures to `latest/edge` after unit tests,
+packaging and native placeholder checks pass. Pushes to `main` publish
+automatically. To validate publication before merging, a maintainer adds
+`publish-edge` to a same-repository pull request. This updates the shared edge
+channel. Remove the label when validation is complete. Fork pull requests only
+run checks. Publication skips superseded commits and rechecks the pull request's
+head and label before releasing. An upload failure preserves existing releases.
+Charmhub releases each architecture separately, so a failed release command can
+leave the architectures on different commits. Check the workflow's reported
+revisions and `charmcraft status hermes-k8s` before retrying.
+
+Tests and packaging require no repository secrets. Publication uses the
+`CHARMCRAFT_AUTH` repository secret, restricted to `hermes-k8s` and
+`latest/edge`. Create it through an interactive Ubuntu One login:
+
+```sh
+umask 077
+mkdir -p "$HOME/.config/hermes-operator"
+env -u CHARMCRAFT_AUTH PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring \
+  charmcraft login --export "$HOME/.config/hermes-operator/charmcraft-ci.auth" \
+  --charm hermes-k8s --channel latest/edge \
+  --permission package-manage-revisions --permission package-manage-releases \
+  --permission package-view --ttl 7776000
+gh secret set CHARMCRAFT_AUTH -R canonical/hermes-operator \
+  < "$HOME/.config/hermes-operator/charmcraft-ci.auth"
+```
+
+The credential expires after 90 days. Repeat the export and secret update before
+expiry. Store it outside the checkout and never include it in logs. The
+workflow sets `PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring` and reads
+the exported credential from `CHARMCRAFT_AUTH`.

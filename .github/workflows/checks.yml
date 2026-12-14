@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
 permissions:
   contents: read
 jobs:
@@ -16,16 +17,23 @@ jobs:
       - run: uv run pytest --cov=src --cov-report=term-missing --cov-fail-under=85
   pack:
     needs: test
-    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: canonical/setup-lxd@v0.1.2
       - run: sudo snap install charmcraft --classic
-      - run: charmcraft pack --platform amd64 --verbosity=brief
+      - run: charmcraft pack --platform ${{ matrix.arch }} --verbosity=brief
       - uses: actions/upload-artifact@v4
         with:
-          name: hermes-k8s-charm
+          name: hermes-k8s-charm-${{ matrix.arch }}
           path: '*.charm'
   placeholder:
     strategy:
@@ -46,3 +54,29 @@ jobs:
         with:
           name: hermes-placeholder-${{ matrix.arch }}
           path: placeholder.tar
+  publish:
+    needs: [test, pack, placeholder]
+    if: >-
+      github.event_name == 'push' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       contains(github.event.pull_request.labels.*.name, 'publish-edge'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency:
+      group: hermes-k8s-edge
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - run: sudo snap install charmcraft --classic
+      - name: Publish validated charm and matching resources
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHARMCRAFT_AUTH: ${{ secrets.CHARMCRAFT_AUTH }}
+          PYTHON_KEYRING_BACKEND: keyring.backends.null.Keyring
+        run: python3 scripts/publish.py artifacts
