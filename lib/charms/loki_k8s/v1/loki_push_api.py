@@ -2787,10 +2787,18 @@ class LogForwarder(ConsumerBase):
         endpoints: Dict = {}
 
         for unit in relation.units:
-            endpoint = relation.data[unit]["endpoint"]
-            deserialized_endpoint = json.loads(endpoint)
-            url = deserialized_endpoint["url"]
-            endpoints[unit.name] = url
+            # Units can join before publishing an endpoint. Keep forwarding to
+            # healthy peers while another unit initializes or repairs its data.
+            endpoint = relation.data[unit].get("endpoint")
+            if not endpoint:
+                continue
+            try:
+                deserialized_endpoint = json.loads(endpoint)
+                url = deserialized_endpoint["url"]
+            except (json.JSONDecodeError, KeyError, TypeError):
+                continue
+            if isinstance(url, str) and url:
+                endpoints[unit.name] = url
 
         return endpoints
 

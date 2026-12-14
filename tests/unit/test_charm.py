@@ -238,3 +238,22 @@ def test_cos_tracing_changes_removal_and_recreation(harness):
         env = harness.get_container_pebble_plan('hermes').services['hermes'].environment
         assert 'OTEL_EXPORTER_OTLP_TRACES_ENDPOINT' not in env
         assert harness.model.unit.get_container('hermes').get_service('hermes').is_running()
+
+
+def test_initializing_loki_unit_preserves_healthy_log_target(harness, monkeypatch):
+    monkeypatch.setenv('JUJU_VERSION', '3.6.1')
+    configure(harness)
+    rid = harness.add_relation('logging', 'loki')
+    harness.add_relation_unit(rid, 'loki/0')
+    endpoint = 'http://loki-0:3100/loki/api/v1/push'
+    harness.update_relation_data(rid, 'loki/0', {'endpoint': json.dumps({'url': endpoint})})
+    harness.add_relation_unit(rid, 'loki/1')
+    for value in ('', '{invalid', '{}', '[]', '{"url": null}'):
+        harness.update_relation_data(rid, 'loki/1', {'endpoint': value})
+        targets = harness.get_container_pebble_plan('hermes').to_dict()['log-targets']
+        active = [t['location'] for t in targets.values() if t['services'] == ['all']]
+        assert active == [endpoint]
+    second = 'http://loki-1:3100/loki/api/v1/push'
+    harness.update_relation_data(rid, 'loki/1', {'endpoint': json.dumps({'url': second})})
+    targets = harness.get_container_pebble_plan('hermes').to_dict()['log-targets']
+    assert {t['location'] for t in targets.values() if t['services'] == ['all']} == {endpoint, second}
