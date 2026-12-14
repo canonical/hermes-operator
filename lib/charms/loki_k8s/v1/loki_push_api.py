@@ -517,6 +517,7 @@ Do this, and all charm logs will be forwarded to Loki as soon as a relation is f
 """
 
 import copy
+import hashlib
 import json
 import logging
 import lzma
@@ -2751,6 +2752,12 @@ class LogForwarder(ConsumerBase):
         return loki_endpoints
 
     def _update_endpoints(self, container: Container, loki_endpoints: dict):
+        # Pebble retains the client for a target name. A changed destination
+        # needs a new name, while duplicate units sharing a URL need one client.
+        loki_endpoints = {
+            "loki-" + hashlib.sha256(url.encode()).hexdigest(): url
+            for url in sorted(set(loki_endpoints.values()))
+        }
         _PebbleLogClient.disable_inactive_endpoints(
             container=container,
             active_endpoints=loki_endpoints,

@@ -318,3 +318,26 @@ def test_upgrade_republishes_existing_metrics_and_alerts(harness, monkeypatch):
     assert json.loads(data['scrape_jobs'])[0]['static_configs'] == [{'targets': ['*:9464']}]
     rules = [r for g in json.loads(data['alert_rules'])['groups'] for r in g['rules']]
     assert 'HermesGatewayUnavailable' in {r['alert'] for r in rules}
+
+
+def test_loki_endpoint_replacement_creates_new_pebble_client(harness, monkeypatch):
+    monkeypatch.setenv('JUJU_VERSION', '3.6.1')
+    configure(harness)
+    rid = harness.add_relation('logging', 'loki')
+    harness.add_relation_unit(rid, 'loki/0')
+    harness.update_relation_data(rid, 'loki/0', {'endpoint': json.dumps({'url': 'http://old:3100/loki/api/v1/push'})})
+    original = harness.get_container_pebble_plan('hermes').to_dict()['log-targets']
+    assert len(original) == 1
+    old_name = next(iter(original))
+    harness.update_relation_data(rid, 'loki/0', {'endpoint': json.dumps({'url': 'http://new:3100/loki/api/v1/push'})})
+    targets = harness.get_container_pebble_plan('hermes').to_dict()['log-targets']
+    assert targets[old_name]['services'] == ['-all']
+    active = {name: target for name, target in targets.items() if target['services'] == ['all']}
+    assert len(active) == 1 and old_name not in active
+    new_name, new_target = next(iter(active.items()))
+    assert new_target['location'] == 'http://new:3100/loki/api/v1/push'
+    harness.add_relation_unit(rid, 'loki/1')
+    harness.update_relation_data(rid, 'loki/1', {'endpoint': json.dumps({'url': new_target['location']})})
+    harness.remove_relation_unit(rid, 'loki/0')
+    targets = harness.get_container_pebble_plan('hermes').to_dict()['log-targets']
+    assert {name for name, target in targets.items() if target['services'] == ['all']} == {new_name}
