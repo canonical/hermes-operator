@@ -279,3 +279,42 @@ def test_juju_proxy_settings_reach_service_and_all_access_probes(harness, monkey
     plan = harness.get_container_pebble_plan('hermes')
     assert not any(key in plan.services['hermes'].environment for key in expected)
     assert plan.checks['gateway-ready'].exec.get('environment', {}) == {}
+
+
+def test_shared_loki_url_creates_one_stable_target(harness, monkeypatch):
+    monkeypatch.setenv('JUJU_VERSION', '3.6.1')
+    configure(harness)
+    rid = harness.add_relation('logging', 'loki')
+    endpoint = 'http://loki:3100/loki/api/v1/push'
+    for unit in ('loki/1', 'loki/0'):
+        harness.add_relation_unit(rid, unit)
+        harness.update_relation_data(rid, unit, {'endpoint': json.dumps({'url': endpoint})})
+    targets = harness.get_container_pebble_plan('hermes').to_dict()['log-targets']
+    assert [t['location'] for t in targets.values() if t['services'] == ['all']] == [endpoint]
+    assert harness.charm.logs._extract_urls(harness.model.get_relation('logging')) == {'loki/0': endpoint}
+    harness.remove_relation_unit(rid, 'loki/0')
+    targets = harness.get_container_pebble_plan('hermes').to_dict()['log-targets']
+    assert [t['location'] for t in targets.values() if t['services'] == ['all']] == [endpoint]
+
+
+def test_logging_removal_does_not_publish_to_broken_relation(harness):
+    configure(harness)
+    rid = harness.add_relation('logging', 'loki')
+    harness.add_relation_unit(rid, 'loki/0')
+    harness.update_relation_data(rid, 'loki/0', {'endpoint': json.dumps({'url': 'http://loki:3100/loki/api/v1/push'})})
+    with patch.object(harness.charm.logs, '_handle_alert_rules', side_effect=AssertionError('broken relation write')):
+        harness.charm.on['logging'].relation_broken.emit(harness.model.get_relation('logging'))
+
+
+def test_upgrade_republishes_existing_metrics_and_alerts(harness, monkeypatch):
+    monkeypatch.chdir(ROOT)
+    configure(harness)
+    harness.charm.metrics._alert_rules_path = str(ROOT / 'src/prometheus_alert_rules')
+    rid = harness.add_relation('metrics-endpoint', 'prometheus')
+    harness.add_relation_unit(rid, 'prometheus/0')
+    harness.update_relation_data(rid, harness.model.app.name, {'scrape_jobs': '[]', 'alert_rules': '{}'})
+    harness.charm.on.upgrade_charm.emit()
+    data = harness.get_relation_data(rid, harness.model.app.name)
+    assert json.loads(data['scrape_jobs'])[0]['static_configs'] == [{'targets': ['*:9464']}]
+    rules = [r for g in json.loads(data['alert_rules'])['groups'] for r in g['rules']]
+    assert 'HermesGatewayUnavailable' in {r['alert'] for r in rules}

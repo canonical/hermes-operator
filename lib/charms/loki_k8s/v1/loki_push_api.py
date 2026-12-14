@@ -2738,7 +2738,8 @@ class LogForwarder(ConsumerBase):
                 self._update_endpoints(container, loki_endpoints)
             # else: `_update_endpoints` will be called on pebble-ready anyway.
 
-        self._handle_alert_rules(event.relation)
+        if not isinstance(event, RelationBrokenEvent):
+            self._handle_alert_rules(event.relation)
 
     def _retrieve_endpoints_from_relation(self) -> dict:
         loki_endpoints = {}
@@ -2785,8 +2786,9 @@ class LogForwarder(ConsumerBase):
             }
         """
         endpoints: Dict = {}
+        seen_urls = set()
 
-        for unit in relation.units:
+        for unit in sorted(relation.units, key=lambda unit: unit.name):
             # Units can join before publishing an endpoint. Keep forwarding to
             # healthy peers while another unit initializes or repairs its data.
             endpoint = relation.data[unit].get("endpoint")
@@ -2797,8 +2799,9 @@ class LogForwarder(ConsumerBase):
                 url = deserialized_endpoint["url"]
             except (json.JSONDecodeError, KeyError, TypeError):
                 continue
-            if isinstance(url, str) and url:
+            if isinstance(url, str) and url and url not in seen_urls:
                 endpoints[unit.name] = url
+                seen_urls.add(url)
 
         return endpoints
 

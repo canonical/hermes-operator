@@ -22,7 +22,7 @@ class HermesOperator(ops.CharmBase):
         super().__init__(framework)
         self.metrics = MetricsEndpointProvider(self, jobs=[{
             "metrics_path": "/metrics", "static_configs": [{"targets": ["*:9464"]}],
-        }], forward_alert_rules=True)
+        }], forward_alert_rules=True, refresh_event=[self.on[CONTAINER].pebble_ready, self.on.upgrade_charm])
         self.dashboards = GrafanaDashboardProvider(self)
         self.logs = LogForwarder(self)
         self._tracing_removed = False
