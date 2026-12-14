@@ -83,6 +83,29 @@ Image upgrades use `juju attach-resource`. The charm does not install packages
 or update Hermes inside a running container. The container and Pebble service
 are named `hermes`. The OCI resource is `hermes-image`.
 
+The gateway and its access probes inherit Juju model proxy settings. Configure
+`juju-http-proxy`, `juju-https-proxy` and `juju-no-proxy` as needed for service
+access. Kubernetes image pulls use the nodes' registry access configuration.
+
+## Observability
+
+Connect to COS applications in the model, or their consumed offers:
+
+```sh
+juju integrate my-agent:metrics-endpoint prometheus:metrics-endpoint
+juju integrate my-agent:grafana-dashboard grafana:grafana-dashboard
+juju integrate my-agent:logging loki:logging
+juju integrate my-agent:tracing tempo:tracing
+```
+
+COS Lite needs a Tempo deployment for tracing. Metrics include gateway readiness,
+uptime and readiness check latency. The charm supplies a Grafana dashboard and
+alerts for an unavailable gateway or metrics endpoint. Pebble forwards workload
+stdout and stderr to Loki. Operational spans go to Tempo over OTLP HTTP.
+Model traces remain configured by the supplied application's model routing.
+Use an image implementing the [observability extension](docs/workload-contract.md#optional-observability-extension).
+These integrations are optional and preserve the gateway's persistent state.
+
 ## Operations
 
 ```sh

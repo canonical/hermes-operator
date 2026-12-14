@@ -37,6 +37,18 @@ storage:
 peers:
   hermes-peers:
     interface: hermes_peers
+provides:
+  metrics-endpoint:
+    interface: prometheus_scrape
+  grafana-dashboard:
+    interface: grafana_dashboard
+requires:
+  logging:
+    interface: loki_push_api
+    limit: 1
+  tracing:
+    interface: tracing
+    limit: 1
 config:
   options:
     configuration:
