@@ -1836,6 +1836,11 @@ class MetricsEndpointProvider(Object):
                 unit_fqdn = unit_address
                 path = ""
 
+            # Consumers substitute this host into wildcard host:port targets.
+            # IPv6 literals need brackets to keep their colons out of the port.
+            if unit_address and ":" in unit_address and not unit_address.startswith("["):
+                unit_address = f"[{unit_address}]"
+
             relation.data[self._charm.unit].update({
                 "prometheus_scrape_unit_address": unit_address,
                 "prometheus_scrape_unit_path": path,

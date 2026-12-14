@@ -200,6 +200,26 @@ def test_cos_scrape_alerts_and_dashboard(harness, monkeypatch):
     assert payload['templates']
 
 
+@pytest.mark.parametrize("address, target", [
+    ("10.0.0.10", "10.0.0.10:9464"),
+    ("2001:db8::10", "[2001:db8::10]:9464"),
+])
+def test_cos_scrape_target_uses_bind_address(harness, address, target):
+    from charms.prometheus_k8s.v0.prometheus_scrape import PrometheusConfig
+
+    configure(harness)
+    rid = harness.add_relation('metrics-endpoint', 'prometheus')
+    harness.add_network(address, endpoint='metrics-endpoint', relation_id=rid)
+    harness.add_relation_unit(rid, 'prometheus/0')
+    harness.charm.metrics.set_scrape_job_spec()
+    unit = harness.get_relation_data(rid, harness.model.unit.name)
+    jobs = json.loads(harness.get_relation_data(rid, harness.model.app.name)['scrape_jobs'])
+    expanded = PrometheusConfig.expand_wildcard_targets_into_individual_jobs(
+        jobs, {harness.model.unit.name: (unit['prometheus_scrape_unit_address'], '', '')},
+    )
+    assert expanded[0]['static_configs'][0]['targets'] == [target]
+
+
 def test_cos_logging_changes_and_removal(harness, monkeypatch):
     monkeypatch.setenv('JUJU_VERSION', '3.6.1')
     configure(harness)
