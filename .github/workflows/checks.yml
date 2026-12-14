@@ -27,3 +27,22 @@ jobs:
         with:
           name: hermes-k8s-charm
           path: '*.charm'
+  placeholder:
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t hermes-placeholder:${{ matrix.arch }} placeholder
+      - run: python3 tests/check_placeholder.py hermes-placeholder:${{ matrix.arch }}
+      - run: docker save hermes-placeholder:${{ matrix.arch }} -o placeholder.tar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hermes-placeholder-${{ matrix.arch }}
+          path: placeholder.tar
