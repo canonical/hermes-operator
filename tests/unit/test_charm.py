@@ -179,3 +179,62 @@ def test_invalid_options_stop_existing_gateway(harness, settings):
     assert isinstance(harness.model.unit.status, ops.BlockedStatus)
     assert "private-value" not in harness.model.unit.status.message
     assert not harness.model.unit.get_container("hermes").get_service("hermes").is_running()
+
+
+def test_cos_scrape_alerts_and_dashboard(harness, monkeypatch):
+    monkeypatch.chdir(ROOT)
+    configure(harness)
+    harness.charm.metrics._alert_rules_path = str(ROOT / 'src/prometheus_alert_rules')
+    rid = harness.add_relation('metrics-endpoint', 'prometheus')
+    harness.add_relation_unit(rid, 'prometheus/0')
+    data = harness.get_relation_data(rid, harness.model.app.name)
+    jobs = json.loads(data['scrape_jobs'])
+    assert jobs[0]['static_configs'] == [{'targets': ['*:9464']}]
+    rules = [rule for group in json.loads(data['alert_rules'])['groups'] for rule in group['rules']]
+    assert {'HermesGatewayUnavailable', 'HermesGatewayMetricsUnavailable'} <= {r['alert'] for r in rules}
+    assert all(r['labels']['juju_application'] == harness.model.app.name for r in rules)
+    dashboard = harness.add_relation('grafana-dashboard', 'grafana')
+    harness.add_relation_unit(dashboard, 'grafana/0')
+    harness.charm.dashboards.update_dashboards()
+    payload = json.loads(harness.get_relation_data(dashboard, harness.model.app.name)['dashboards'])
+    assert payload['templates']
+
+
+def test_cos_logging_changes_and_removal(harness, monkeypatch):
+    monkeypatch.setenv('JUJU_VERSION', '3.6.1')
+    configure(harness)
+    rid = harness.add_relation('logging', 'loki')
+    harness.add_relation_unit(rid, 'loki/0')
+    for host in ('first', 'replacement'):
+        endpoint = f'http://{host}:3100/loki/api/v1/push'
+        harness.update_relation_data(rid, 'loki/0', {'endpoint': json.dumps({'url': endpoint})})
+        targets = harness.get_container_pebble_plan('hermes').to_dict()['log-targets']
+        active = [t for t in targets.values() if t['services'] == ['all']]
+        assert len(active) == 1
+        assert active[0]['location'] == endpoint
+        assert active[0]['labels']['juju_application'] == harness.model.app.name
+    harness.remove_relation(rid)
+    targets = harness.get_container_pebble_plan('hermes').to_dict()['log-targets']
+    assert all(t['services'] == ['-all'] for t in targets.values())
+
+
+def test_cos_tracing_changes_removal_and_recreation(harness):
+    configure(harness)
+    for _ in range(2):
+        rid = harness.add_relation('tracing', 'tempo')
+        harness.add_relation_unit(rid, 'tempo/0')
+        # A real hook constructs the library after the relation exists.
+        harness.charm.tracing.request_protocols(['otlp_http'])
+        assert json.loads(harness.get_relation_data(rid, harness.model.app.name)['receivers']) == ['otlp_http']
+        for endpoint in ('http://tempo:4318', 'https://replacement:4318'):
+            harness.update_relation_data(rid, 'tempo', {'receivers': json.dumps([
+                {'protocol': {'name': 'otlp_http', 'type': 'http'}, 'url': endpoint}
+            ])})
+            env = harness.get_container_pebble_plan('hermes').services['hermes'].environment
+            assert env['OTEL_EXPORTER_OTLP_TRACES_ENDPOINT'] == endpoint + '/v1/traces'
+            assert 'juju.unit=' + harness.model.unit.name in env['OTEL_RESOURCE_ATTRIBUTES']
+            assert 'synthetic-token' not in str(env)
+        harness.remove_relation(rid)
+        env = harness.get_container_pebble_plan('hermes').services['hermes'].environment
+        assert 'OTEL_EXPORTER_OTLP_TRACES_ENDPOINT' not in env
+        assert harness.model.unit.get_container('hermes').get_service('hermes').is_running()

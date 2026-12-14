@@ -1,0 +1,19 @@
+groups:
+- name: hermes_gateway
+  rules:
+  - alert: HermesGatewayUnavailable
+    expr: hermes_gateway_ready == 0
+    for: 5m
+    labels:
+      severity: critical
+    annotations:
+      summary: Hermes gateway cannot serve conversations
+      description: Check gateway readiness and workload logs.
+  - alert: HermesGatewayMetricsUnavailable
+    expr: up == 0
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: Hermes gateway metrics cannot be scraped
+      description: Check the workload process and metrics endpoint.

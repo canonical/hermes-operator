@@ -72,3 +72,24 @@ Secret changes restart the process after successful validation. Configuration mu
 Only the leader runs a gateway, and planned unit counts other than one block every unit. This prevents concurrent writers to a session store. Scaling requires separate applications with separate identities and volumes.
 
 Readiness runs each minute. Juju status also checks the foreground service and the workload's readiness command during reconciliation. Workload validation and connection checks are part of the image contract, not implemented by the charm.
+
+## Optional observability extension
+
+The operator supplies `HERMES_METRICS_PORT=9464`, `OTEL_SERVICE_NAME` and
+`OTEL_RESOURCE_ATTRIBUTES` with Juju topology. A telemetry-capable image serves
+Prometheus text at `/metrics` on that port. It exports `hermes_gateway_ready`
+(0 or 1), `hermes_gateway_started_seconds`, `hermes_gateway_checks_total`
+with a `result` label, and the histogram `hermes_gateway_check_duration_seconds`.
+Readiness must include the running gateway and its required connections.
+
+When related to a tracing provider, the operator supplies
+`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, including `/v1/traces`. The image sends
+OTLP HTTP operational spans for lifecycle and readiness, without prompts,
+responses, credentials or user identifiers. Removing the relation removes this
+setting and restarts the workload. Model tracing remains the image's separate
+application concern. Relation settings contain no model provider credentials.
+
+Pebble forwards the service's stdout and stderr through the logging relation.
+The image must keep credentials and conversation content out of these streams.
+Older contract 2 images can still run, but must implement this extension before
+the metrics dashboard, health alerts and operational tracing will work.

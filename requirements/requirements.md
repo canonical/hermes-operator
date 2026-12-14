@@ -8,6 +8,8 @@
 
 - **US-4 (P1)**: An operator needs familiar provider and gateway settings through Juju, so changing a model or runtime limit does not require rebuilding an image. Motivates FR-008 through FR-011.
 
+- **US-5 (P1)**: An operator needs gateway health, logs and operational traces in COS without sending model conversations there. Motivates FR-013 and FR-014.
+
 ## Requirements
 
 - **FR-001**: THE SYSTEM SHALL use the charm name `hermes-k8s`, deploy the supplied gateway OCI image on Kubernetes and retain state under `/var/lib/hermes` on persistent storage.
@@ -24,6 +26,9 @@
 - **FR-011**: THE SYSTEM SHALL document configuration precedence, defaults, unsupported machine installation settings and image upgrade requirements.
 - **FR-012**: WHEN main passes unit tests, native image checks and charm packaging for AMD64 and ARM64 THE SYSTEM SHALL publish both charms with matching placeholder resources to latest/edge. THE SYSTEM SHALL refuse automatic publication from pull requests and superseded main commits.
 
+- **FR-013**: THE SYSTEM SHALL provide Prometheus scrape and Grafana dashboard relations and consume Loki logging and OTLP HTTP tracing relations. Relation changes SHALL update the workload without losing persistent state.
+- **FR-014**: THE SYSTEM SHALL document metrics and operational trace emission required from a compatible image, ship health alerts and a dashboard, and keep model trace routing under the workload application’s control.
+
 ## Success criteria
 
 - **SC-001**: Unit tests prove secret creation, rotation, invalid configuration, multiple units, missing leadership, failed readiness and restart behavior.
@@ -32,3 +37,5 @@
 
 - **SC-004**: Unit tests verify direct options, independent credential rotation, invalid option refusal and absence of resolved credentials from Pebble plans and status.
 - **SC-005**: Publication tests verify current commit checks, refusal of pull request publication, matching architecture resources and retention of existing releases when an upload fails.
+
+- **SC-006**: Relation tests verify scrape targets, dashboard and alert delivery, Pebble log forwarding, tracing endpoint changes and removal, and absence of credentials from telemetry settings.

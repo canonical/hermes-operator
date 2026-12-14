@@ -6,6 +6,10 @@ from __future__ import annotations
 import json
 
 import ops
+from charms.prometheus_k8s.v0.prometheus_scrape import MetricsEndpointProvider
+from charms.grafana_k8s.v0.grafana_dashboard import GrafanaDashboardProvider
+from charms.loki_k8s.v1.loki_push_api import LogForwarder
+from charms.tempo_coordinator_k8s.v0.tracing import TracingEndpointRequirer
 
 CONTAINER = "hermes"
 CONFIG = "/run/hermes-operator/config.json"
@@ -15,6 +19,15 @@ COMMAND = "/opt/hermes-operator/gateway"
 class HermesOperator(ops.CharmBase):
     def __init__(self, framework):
         super().__init__(framework)
+        self.metrics = MetricsEndpointProvider(self, jobs=[{
+            "metrics_path": "/metrics", "static_configs": [{"targets": ["*:9464"]}],
+        }], forward_alert_rules=True)
+        self.dashboards = GrafanaDashboardProvider(self)
+        self.logs = LogForwarder(self)
+        self._tracing_removed = False
+        self.tracing = TracingEndpointRequirer(self, protocols=["otlp_http"])
+        self.framework.observe(self.tracing.on.endpoint_changed, self._enable_tracing)
+        self.framework.observe(self.tracing.on.endpoint_removed, self._disable_tracing)
         for event in (
             self.on[CONTAINER].pebble_ready,
             self.on.config_changed,
@@ -27,6 +40,29 @@ class HermesOperator(ops.CharmBase):
         ):
             self.framework.observe(event, self._reconcile)
         self.framework.observe(self.on.restart_action, self._restart)
+
+    def _enable_tracing(self, event):
+        self._tracing_removed = False
+        self._reconcile(event)
+
+    def _disable_tracing(self, event):
+        self._tracing_removed = True
+        self._reconcile(event)
+
+    def _telemetry_environment(self):
+        environment = {
+            "HERMES_METRICS_PORT": "9464",
+            "OTEL_SERVICE_NAME": self.app.name,
+            "OTEL_RESOURCE_ATTRIBUTES": ",".join((
+                f"juju.application={self.app.name}", f"juju.unit={self.unit.name}",
+                f"juju.model={self.model.name}", f"juju.model_uuid={self.model.uuid}",
+            )),
+        }
+        if not self._tracing_removed and self.tracing.is_ready():
+            endpoint = self.tracing.get_endpoint("otlp_http")
+            if endpoint:
+                environment["OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"] = endpoint.rstrip("/") + "/v1/traces"
+        return environment
 
     def _secret(self, option, refresh=False):
         secret_id = self.config.get(option)
@@ -127,6 +163,7 @@ class HermesOperator(ops.CharmBase):
                         "environment": {
                             "HERMES_HOME": "/var/lib/hermes/hermes",
                             "HOME": "/var/lib/hermes",
+                            **self._telemetry_environment(),
                         },
                         "working-dir": "/var/lib/hermes",
                     }
