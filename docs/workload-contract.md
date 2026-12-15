@@ -97,5 +97,7 @@ the metrics dashboard, health alerts and operational tracing will work.
 The operator maps Juju's `JUJU_CHARM_HTTP_PROXY`, `JUJU_CHARM_HTTPS_PROXY`
 and `JUJU_CHARM_NO_PROXY` into uppercase and lowercase standard proxy variables
 for the foreground service and all access probes. Removing these model settings
-removes the corresponding workload values. Container image pulls use the
+removes the corresponding workload values. HTTP and HTTPS proxies also map to
+`WS_PROXY` and `WSS_PROXY`, including their lowercase forms, for WebSocket
+clients. `NO_PROXY` applies to these connections as well. Container image pulls use the
 Kubernetes node's registry access configuration separately.

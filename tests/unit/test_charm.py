@@ -285,6 +285,8 @@ def test_juju_proxy_settings_reach_service_and_all_access_probes(harness, monkey
                        'NO_PROXY': 'localhost,.svc.cluster.local'}.items():
         monkeypatch.setenv('JUJU_CHARM_' + key, value)
         expected[key] = expected[key.lower()] = value
+    expected['WS_PROXY'] = expected['ws_proxy'] = 'http://proxy:3128'
+    expected['WSS_PROXY'] = expected['wss_proxy'] = 'http://secure-proxy:3128'
     probes = []
     harness.handle_exec('hermes', [COMMAND], handler=lambda args: probes.append(args.environment))
     configure(harness)
