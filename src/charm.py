@@ -57,6 +57,9 @@ class HermesOperator(ops.CharmBase):
             if value:
                 environment[name] = value
                 environment[name.lower()] = value
+        for protocol, source in (("WS_PROXY", "HTTP_PROXY"), ("WSS_PROXY", "HTTPS_PROXY")):
+            if source in environment:
+                environment[protocol] = environment[protocol.lower()] = environment[source]
         return environment
 
     def _telemetry_environment(self):

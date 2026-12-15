@@ -85,7 +85,9 @@ are named `hermes`. The OCI resource is `hermes-image`.
 
 The gateway and its access probes inherit Juju model proxy settings. Configure
 `juju-http-proxy`, `juju-https-proxy` and `juju-no-proxy` as needed for service
-access. Kubernetes image pulls use the nodes' registry access configuration.
+access. HTTP and HTTPS proxy settings also supply `WS_PROXY` and `WSS_PROXY`
+for WebSocket connections. Kubernetes image pulls use the nodes' registry
+access configuration.
 
 ## Observability
 
