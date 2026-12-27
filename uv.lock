@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.10"
 resolution-markers = [
     "python_full_version >= '3.11'",
@@ -174,7 +174,7 @@ wheels = [
 
 [package.optional-dependencies]
 toml = [
-    { name = "tomli", marker = "python_full_version < '3.11'" },
+    { name = "tomli" },
 ]
 
 [[package]]
@@ -320,7 +320,7 @@ name = "exceptiongroup"
 version = "1.3.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "typing-extensions", marker = "python_full_version < '3.11'" },
+    { name = "typing-extensions" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/85/ac/f882fe3234606340c8729372da0fb98c634b97a560c9d375d9afea21496b/exceptiongroup-1.3.2.tar.gz", hash = "sha256:ca82e69f0cb535fbde934885744b67669a3efddd50fe7bc00d3398839fcaddec", size = 34687, upload-time = "2026-11-19T22:10:16.815Z" }
 wheels = [
@@ -347,7 +347,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "cosl", specifier = "==1.11.3" },
-    { name = "ops", specifier = "==2.23.7" },
+    { name = "ops", specifier = "==3.11.0" },
     { name = "pydantic", specifier = ">=2,<3" },
 ]
 
@@ -381,16 +381,16 @@ wheels = [
 
 [[package]]
 name = "ops"
-version = "2.23.7"
+version = "3.11.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "opentelemetry-api" },
     { name = "pyyaml" },
     { name = "websocket-client" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f9/56/b45c79de1ef7737f975a901358afae9fe104d743bfcf1fc1c7d92d4b31e5/ops-2.23.7.tar.gz", hash = "sha256:d81d4f68f78505d61ca95b5e8cbcd968aca3cdf1e32d423673ce92ebcfd6c85e", size = 551547, upload-time = "2026-12-07T02:45:11.593Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/cc/11/9829751c876e170a9b2ec0d031f77556107dc5ba5cfea555b3ec7ff5eb4f/ops-3.11.0.tar.gz", hash = "sha256:0a5b4a28618f1f0c2f568fecde75e97bc2deb0724a0751e1c9bda2eaef53d9f3", size = 470264, upload-time = "2026-12-18T03:30:02.817Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/83/66/c7704b42a72a48d5ec53b1f5737a143225875b3cc480f45c108fba98d531/ops-2.23.7-py3-none-any.whl", hash = "sha256:f62481446d663217ef05ddce7789ccad549eaf6dfa27fe3d05933e85fce58fd7", size = 194287, upload-time = "2026-12-07T02:45:10.079Z" },
+    { url = "https://files.pythonhosted.org/packages/a8/50/4d2f228bf8daba6d5f6e07299d7ed9da384a78385e8888040069792c5f50/ops-3.11.0-py3-none-any.whl", hash = "sha256:a74a96e077b88d2b31616d6043036392524c6f9b938064d7b962695cc007b885", size = 234834, upload-time = "2026-12-18T03:29:59.048Z" },
 ]
 
 [[package]]
