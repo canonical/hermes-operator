@@ -31,7 +31,7 @@ jobs:
       - run: sudo snap install charmcraft --classic
       - run: charmcraft pack --platform ${{ matrix.arch }} --verbosity=brief
       - run: python3 tests/check_charm.py *.charm
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: hermes-k8s-charm-${{ matrix.arch }}
           path: '*.charm'
@@ -50,7 +50,7 @@ jobs:
       - run: docker build -t hermes-placeholder:${{ matrix.arch }} placeholder
       - run: python3 tests/check_placeholder.py hermes-placeholder:${{ matrix.arch }}
       - run: docker save hermes-placeholder:${{ matrix.arch }} -o placeholder.tar
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: hermes-placeholder-${{ matrix.arch }}
           path: placeholder.tar
@@ -66,7 +66,7 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
       - run: sudo snap install charmcraft --classic
